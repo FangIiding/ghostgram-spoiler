@@ -1,109 +1,265 @@
-name: CI
+name: Build Ghostgram IPA (Blocked-User Auto-Spoiler)
 
 on:
-  push:
-    branches: [ master ]
-
   workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Build configuration'
+        required: true
+        default: 'release_arm64'
+        type: choice
+        options:
+          - release_arm64
+          - debug_arm64
+      runner:
+        description: 'GitHub macOS runner label'
+        required: true
+        default: 'xcode-27'
+        type: string
+      create_release:
+        description: 'Also publish IPA and AppGroupFix.dylib as a GitHub Release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
 
 jobs:
-  build:
-    runs-on: macos-13
+  build-ipa:
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    timeout-minutes: 180
 
     steps:
-      - uses: actions/checkout@v2
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
         with:
-          submodules: 'recursive'
-          fetch-depth: '0'
+          submodules: recursive
+          fetch-depth: 1
 
-      - name: Set active Xcode path
+      - name: Validate Ghostgram localization strings
         run: |
-          XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
-          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          python3 Ghostgram/Strings/check.py --strict
+          python3 Ghostgram/Strings/tests/test_tools.py
 
-      - name: Create canonical source directory
+      - name: Select Xcode version
         run: |
-          set -x
-          sudo mkdir -p /Users/Shared
-          cp -R $GITHUB_WORKSPACE /Users/Shared/
-          mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
+          set -euo pipefail
+          REQUIRED_XCODE=$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')
+          EXACT_PATH="/Applications/Xcode_${REQUIRED_XCODE}.app/Contents/Developer"
+          if [ -d "$EXACT_PATH" ]; then
+            SELECTED="$EXACT_PATH"
+          else
+            LATEST_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$LATEST_APP" ] && [ -d "$LATEST_APP/Contents/Developer" ]; then
+              SELECTED="$LATEST_APP/Contents/Developer"
+            else
+              SELECTED="/Applications/Xcode.app/Contents/Developer"
+            fi
+          fi
+          echo "Using Xcode developer dir: $SELECTED"
+          sudo xcode-select -s "$SELECTED"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Build the App
+      - name: Build AppGroupFix.dylib (optional sideloading helper)
         run: |
-          set -x
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/build/dylib"
+          xcrun --sdk iphoneos clang \
+            -dynamiclib \
+            -arch arm64 \
+            -mios-version-min=15.0 \
+            -fobjc-arc \
+            -O2 \
+            -Wall -Wextra -Werror \
+            -framework Foundation \
+            -install_name "@rpath/AppGroupFix.dylib" \
+            -o "$GITHUB_WORKSPACE/build/dylib/AppGroupFix.dylib" \
+            tools/AppGroupFix/AppGroupFix.m
+          file "$GITHUB_WORKSPACE/build/dylib/AppGroupFix.dylib"
+          otool -L "$GITHUB_WORKSPACE/build/dylib/AppGroupFix.dylib"
 
-          # source code paths are included in the final binary, so we need to make them stable across builds
-          SOURCE_DIR=/Users/Shared/telegram-ios
+      - name: Restore Bazel build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: telegram-bazel-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runner || 'xcode-27' }}-${{ github.run_id }}
+          restore-keys: |
+            telegram-bazel-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runner || 'xcode-27' }}-
 
-          # use canonical bazel root
-          BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
+      - name: Prepare build configuration (from upstream ghostgram-configuration.example.json)
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          python3 - <<'PY'
+          import json, os
 
-          cd $SOURCE_DIR
+          # Start from upstream Ghostgram's official config (already sets enable_icloud=false, enable_siri=false).
+          with open("build-system/ghostgram-configuration.example.json", "r", encoding="utf-8") as f:
+              cfg = json.load(f)
 
-          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
+          # Match fake-codesigning bundle_id / team_id and default API credentials unless secrets override them.
+          with open("build-system/appstore-configuration.json", "r", encoding="utf-8") as f:
+              fake_defaults = json.load(f)
 
-          export APP_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["app"]);')
-          export COMMIT_COUNT=$(git rev-list --count HEAD)
-          export COMMIT_COUNT="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
-          export BUILD_NUMBER="$COMMIT_COUNT"
-          echo "BUILD_NUMBER=$(echo $BUILD_NUMBER)" >> $GITHUB_ENV
-          echo "APP_VERSION=$(echo $APP_VERSION)" >> $GITHUB_ENV
+          cfg["bundle_id"] = fake_defaults["bundle_id"]
+          cfg["team_id"] = fake_defaults["team_id"]
+          cfg["api_id"] = os.environ.get("TELEGRAM_API_ID", "").strip() or fake_defaults["api_id"]
+          cfg["api_hash"] = os.environ.get("TELEGRAM_API_HASH", "").strip() or fake_defaults["api_hash"]
+
+          with open("build-system/ci-configuration.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          print("Prepared ci-configuration.json:", {k: v for k, v in cfg.items() if k != "api_hash"})
+          PY
+
+      - name: Build IPA
+        run: |
+          set -euo pipefail
+          APP_VERSION=$(python3 -c 'import json; print(json.load(open("versions.json"))["app"])')
+          BUILD_NUMBER_OFFSET=$(cat build_number_offset)
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))
+
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
+          mkdir -p "$HOME/telegram-bazel-cache"
+          OUTPUT_DIR="$GITHUB_WORKSPACE/build/artifacts"
+          rm -rf "$OUTPUT_DIR"
+          mkdir -p "$OUTPUT_DIR"
 
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+
+          # Refresh expired fake-codesigning provisioning profiles (upstream profiles expired 2026-10-30)
+          python3 - <<'PY'
+          import datetime, glob, os, plistlib, subprocess, tempfile
+
+          signing_identity = "Apple Distribution: Telegram FZ-LLC (C67CF9S4VU)"
+          keychain_name = "temp.keychain"
+          now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+          new_exp = now + datetime.timedelta(days=365 * 3)
+
+          for path in sorted(glob.glob("build-system/fake-codesigning/profiles/*.mobileprovision")):
+              try:
+                  raw_plist = subprocess.check_output(["security", "cms", "-D", "-i", path])
+              except subprocess.CalledProcessError:
+                  raw_bytes = open(path, "rb").read()
+                  start = raw_bytes.index(b"<?xml")
+                  end = raw_bytes.index(b"</plist>") + len(b"</plist>")
+                  raw_plist = raw_bytes[start:end]
+              data = plistlib.loads(raw_plist)
+              exp = data.get("ExpirationDate")
+              if exp is None or exp <= now + datetime.timedelta(days=30):
+                  print(f"Refreshing profile {os.path.basename(path)}: {exp} -> {new_exp}")
+                  data["CreationDate"] = now
+                  data["ExpirationDate"] = new_exp
+                  data.pop("DER-Encoded-Profile", None)
+                  with tempfile.NamedTemporaryFile(suffix=".plist", delete=False) as tf:
+                      plistlib.dump(data, tf, fmt=plistlib.FMT_XML)
+                      tmp_plist = tf.name
+                  try:
+                      subprocess.check_call([
+                          "security", "cms", "-S",
+                          "-k", keychain_name,
+                          "-N", signing_identity,
+                          "-i", tmp_plist,
+                          "-o", path,
+                      ])
+                  finally:
+                      os.unlink(tmp_plist)
+          PY
+
           python3 -u build-system/Make/Make.py \
-            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            --overrideXcodeVersion \
             build \
-            --configurationPath="build-system/appstore-configuration.json" \
-            --codesigningInformationPath=build-system/fake-codesigning \
-            --configuration=release_arm64 \
-            --buildNumber="$BUILD_NUMBER"
+            --configurationPath="build-system/ci-configuration.json" \
+            --codesigningInformationPath="build-system/fake-codesigning" \
+            --configuration="${{ inputs.configuration || 'release_arm64' }}" \
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath="$OUTPUT_DIR"
 
-          # collect ipa
-          OUTPUT_PATH="build/artifacts"
-          rm -rf "$OUTPUT_PATH"
-          mkdir -p "$OUTPUT_PATH"
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
-            cp "$f" $OUTPUT_PATH/
-          done
+          if [ -f "$OUTPUT_DIR/Telegram.ipa" ]; then
+            mv "$OUTPUT_DIR/Telegram.ipa" "$OUTPUT_DIR/Ghostgram-BlockedSpoiler-${APP_VERSION}-b${BUILD_NUMBER}.ipa"
+          fi
+          cp "$GITHUB_WORKSPACE/build/dylib/AppGroupFix.dylib" "$OUTPUT_DIR/AppGroupFix.dylib"
+          ls -lh "$OUTPUT_DIR"
 
-          # collect dsym
-          mkdir -p build/DSYMs
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/*.dSYM; do
-            cp -R "$f" build/DSYMs/
-          done
-          zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
-
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Save Bazel build cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
         with:
-          tag_name: build-${{ env.BUILD_NUMBER }}
-          release_name: Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          body: |
-            An unsigned build of Telegram for iOS ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          draft: false
-          prerelease: false
+          path: ~/telegram-bazel-cache
+          key: telegram-bazel-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runner || 'xcode-27' }}-${{ github.run_id }}
 
-      - name: Upload Release IPA
-        id: upload-release-ipa 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
         with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
-          asset_name: Telegram.ipa
-          asset_content_type: application/zip
+          name: Ghostgram-BlockedSpoiler-${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}
+          path: |
+            build/artifacts/*.ipa
+            build/artifacts/AppGroupFix.dylib
+          if-no-files-found: error
+          retention-days: 30
 
-      - name: Upload Release DSYM
-        id: upload-release-dsym 
-        uses: actions/upload-release-asset@v1
+      - name: Publish GitHub Release (optional)
+        if: ${{ inputs.create_release == true }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
-          asset_name: Telegram.DSYMs.zip
-          asset_content_type: application/zip
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="v${APP_VERSION}-b${BUILD_NUMBER}"
+          IPA_FILE=$(ls build/artifacts/*.ipa | head -n 1)
+          DYLIB_FILE="build/artifacts/AppGroupFix.dylib"
+          IPA_NAME=$(basename "$IPA_FILE")
+          IPA_BYTES=$(stat -f%z "$IPA_FILE")
+          IPA_MB=$(awk "BEGIN {printf \"%.2f\", $IPA_BYTES / 1048576}")
+          IPA_SHA256=$(shasum -a 256 "$IPA_FILE" | awk '{print $1}')
+          DYLIB_BYTES=$(stat -f%z "$DYLIB_FILE")
+          DYLIB_SHA256=$(shasum -a 256 "$DYLIB_FILE" | awk '{print $1}')
+
+          cat > release_notes.md <<EOF
+          ## 更新内容 / What's New
+
+          ### 1. 拉黑用户消息自动剧透马赛克（Blocked-User Auto-Spoiler）
+          - 群组与频道内已拉黑用户发送的 **文字、图片/视频/GIF/相册、普通贴纸、动态贴纸、大表情、回复预览、置顶消息栏与聊天列表预览** 均自动覆上 Telegram 官方剧透马赛克，点击可临时查看。
+          - 实时同步本地与服务端拉黑/解除拉黑状态，无需重启。
+          - 默认开启，可在 **设置 → Ghostgram → 隐私 → 幽灵模式 → 拉黑消息自动剧透遮罩** 中切换。
+
+          ### 2. Ghostgram 设置全界面简体中文汉化（\`zh\`）
+          - 完整翻译全部 **29 个语言表（2,300+ 条词条）**，通过 \`check.py --strict\` 零错误零警告严格校验。
+          - **自动识别**：当 Telegram 使用常见中文语言包（\`zh-hans-beta\`、\`zh-hans-raw\`、\`classic-zh-cn\`、\`zhcncc\` 等）时自动切换为简体中文。
+          - **手动切换**：进入 **设置 → Ghostgram → 更多（More）→ Ghostgram 设置 → 语言（Language）** 选择 **简体中文**，即时生效无需重启。
+
+          ### 3. 最小化源码改动 + 独立 \`AppGroupFix.dylib\`
+          - **不修改上游 \`AppDelegate.swift\`**，完全沿用原版 Ghostgram 配置（默认关闭 iCloud / Siri），最大程度保持与上游一致。
+          - **TrollStore（巨魔商店）/ TestFlight / 带 App Group 权限的显式证书**：直接安装纯净 \`${IPA_NAME}\` 即可。
+          - **个人通配符自签证书（全能签 / ESign / Feather 等无 App Group 证书）**：签名时一并勾选注入本 Release 附带的开源 \`AppGroupFix.dylib\`（纯 Apple Foundation 实现，零第三方依赖，仅在真实 App Group 不可用时自动回退至沙盒目录），彻底避免启动白屏。
+
+          ---
+
+          ## 产物校验 / Checksums
+
+          | 文件 | 大小 | SHA-256 |
+          | --- | --- | --- |
+          | \`${IPA_NAME}\` | ${IPA_MB} MB (\`${IPA_BYTES}\` B) | \`${IPA_SHA256}\` |
+          | \`AppGroupFix.dylib\` | \`${DYLIB_BYTES}\` B | \`${DYLIB_SHA256}\` |
+
+          - **CI 构建记录：** [GitHub Actions Run #${GITHUB_RUN_NUMBER}](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})
+          - **开源协议：** [GNU General Public License v2.0 (GPL-2.0)](https://github.com/${GITHUB_REPOSITORY}/blob/main/LICENSE)
+          EOF
+          sed -i '' 's/^          //' release_notes.md
+
+          TITLE="${TAG} — 简体中文全量汉化 & 拉黑消息/贴纸自动剧透遮罩"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file release_notes.md --latest
+            gh release upload "$TAG" "$IPA_FILE" "$DYLIB_FILE" --clobber
+          else
+            gh release create "$TAG" "$IPA_FILE" "$DYLIB_FILE" \
+              --target main \
+              --title "$TITLE" \
+              --notes-file release_notes.md \
+              --latest
+          fi
