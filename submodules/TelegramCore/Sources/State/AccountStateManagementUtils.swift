@@ -1513,8 +1513,11 @@ private func finalStateWithUpdatesAndServerTime(accountPeerId: PeerId, postbox: 
                     } else {
                         userFlags.remove(.isBlockedFromStories)
                     }
-                    return previous.withUpdatedIsBlocked((updatePeerBlockedData.flags & (1 << 0)) != 0).withUpdatedFlags(userFlags)
+                    let isBlocked = (updatePeerBlockedData.flags & (1 << 0)) != 0
+                    return previous.withUpdatedIsBlocked(isBlocked).withUpdatedFlags(userFlags)
                 })
+                // GHOST: keep blocked-user spoiler/hide caches in sync across devices
+                ggPeerBlockedDidChange(accountPeerId: accountPeerId, peerId: userPeerId, isBlocked: (updatePeerBlockedData.flags & (1 << 0)) != 0)
             case let .updateUserStatus(updateUserStatusData):
                 updatedState.mergePeerPresences([PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(updateUserStatusData.userId)): updateUserStatusData.status], explicit: true)
             case let .updateUserName(updateUserNameData):

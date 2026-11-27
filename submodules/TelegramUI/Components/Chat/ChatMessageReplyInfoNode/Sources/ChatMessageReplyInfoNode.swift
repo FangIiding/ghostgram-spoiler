@@ -476,9 +476,6 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                     GGMessageDecorationHooks.applyText(&text, entities: &ggEntities, message: message, context: arguments.context)
                     messageEntities = ggEntities ?? []
                 }
-                // GHOST: anti-spoiler in quotes (GGMessageDecorationHooks)
-                if GGMessageDecorationHooks.decoration(for: message, context: arguments.context).revealsSpoilers { messageEntities = messageEntities.filter { if case .Spoiler = $0.type { return false } else { return true } } }
-
                 // A rich message's translation is a page, not text to show in place of the quote.
                 if let translateToLanguage = arguments.associatedData.translateToLanguage, !text.isEmpty, arguments.quote?.quote.richText == nil {
                     for attribute in message.attributes {
@@ -489,6 +486,8 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                         }
                     }
                 }
+                // GHOST: anti-spoiler / forced blocked-user spoiler in quotes and translated replies (GGMessageDecorationHooks)
+                GGMessageDecorationHooks.applySpoilers(to: &messageEntities, text: text, message: message, context: arguments.context)
                     
                 let entities = messageEntities.filter { entity in
                     if case .Strikethrough = entity.type {
@@ -721,8 +720,8 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
             
             let hasSpoiler: Bool
             if let message = arguments.message {
-                // GHOST: anti-spoiler (GGMessageDecorationHooks)
-                hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !GGMessageDecorationHooks.decoration(for: message, context: arguments.context).revealsSpoilers
+                // GHOST: anti-spoiler / forced blocked-user spoiler (GGMessageDecorationHooks)
+                hasSpoiler = GGMessageDecorationHooks.hasMediaSpoiler(for: message, context: arguments.context)
             } else {
                 hasSpoiler = false
             }

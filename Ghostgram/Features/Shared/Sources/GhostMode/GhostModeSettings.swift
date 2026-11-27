@@ -208,6 +208,8 @@ public enum GGGhostSettings {
 
     public static let alwaysOnline = GGAccountSetting<Bool>("alwaysOnline.isEnabled", default: false)
     public static let hideBlockedMessages = GGAccountSetting<Bool>("ghostMode.hideBlockedMessages", default: false)
+    /// Automatically cover text and media from blocked users in groups/channels with Telegram's native spoiler mosaic.
+    public static let spoilerBlockedMessages = GGAccountSetting<Bool>("ghostMode.spoilerBlockedMessages", default: true)
 
     public static let sendDelayEnabled = GGAccountSetting<Bool>("sendDelay.isEnabled", default: false, flags: [.extensions])
     /// One delay for every message (since 2026-10-27; replaced the text and media delays), seconds,
@@ -242,6 +244,7 @@ public enum GGGhostSettings {
         let _ = GGGhostSettings.peekRestore
         let _ = GGGhostSettings.alwaysOnline
         let _ = GGGhostSettings.hideBlockedMessages
+        let _ = GGGhostSettings.spoilerBlockedMessages
         let _ = GGGhostSettings.sendDelayEnabled
         let _ = GGGhostSettings.sendDelaySeconds
         let _ = GGGhostSettings.confirmCalls

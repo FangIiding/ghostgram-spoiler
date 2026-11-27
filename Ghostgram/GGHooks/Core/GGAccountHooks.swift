@@ -25,6 +25,9 @@ public enum GGAccountHooks {
     /// Observer. The account is being removed (logged out); its directory is deleted afterwards.
     public static let accountWillBeRemoved = GGHookPoint<(AccountRecordId) -> Void>("account.willBeRemoved")
 
+    /// Observer. A peer's regular block status changed locally or via a server update.
+    public static let peerBlockedDidChange = GGHookPoint<(AccountRecordId, PeerId, Bool) -> Void>("account.peerBlockedDidChange")
+
     /// The record id of the account whose own peer is `accountPeerId`, once it started in this
     /// process. Lets handlers that only get an account peer id (Core points) reach
     /// account-scoped settings: `GGAccountSetting.value(for: id.gg)`.
@@ -83,4 +86,27 @@ func ggAccountWillBeRemoved(id: AccountRecordId) {
 /// without one (autoremove timers, interactive deletions without a state manager).
 func ggAccountPeerId(transaction: Transaction) -> PeerId? {
     return (transaction.getState() as? AuthorizedAccountState)?.peerId
+}
+
+/// GHOST hook target: `BlockedPeers.swift` after a local block/unblock request succeeds.
+func ggPeerBlockedDidChange(accountId: AccountRecordId, peerId: PeerId, isBlocked: Bool) {
+    if GGAccountHooks.peerBlockedDidChange.isEmpty {
+        return
+    }
+    for handler in GGAccountHooks.peerBlockedDidChange.handlers {
+        handler(accountId, peerId, isBlocked)
+    }
+}
+
+/// GHOST hook target: `AccountStateManagementUtils.swift` on `.updatePeerBlocked`.
+func ggPeerBlockedDidChange(accountPeerId: PeerId, peerId: PeerId, isBlocked: Bool) {
+    if GGAccountHooks.peerBlockedDidChange.isEmpty {
+        return
+    }
+    guard let accountId = GGAccountHooks.accountId(forAccountPeerId: accountPeerId) else {
+        return
+    }
+    for handler in GGAccountHooks.peerBlockedDidChange.handlers {
+        handler(accountId, peerId, isBlocked)
+    }
 }

@@ -316,6 +316,14 @@ enum GGGhostMenu {
 
     private static func registerChatsSection() {
         GGMenuRegistry.register(GGMenuRow(
+            id: "ghostMode.spoilerBlockedMessages",
+            section: .messagesChats,
+            order: 440,
+            title: { GGStrings.GhostMode.Blocked.spoilerToggle },
+            subtitle: { GGStrings.GhostMode.Blocked.spoilerToggleInfo },
+            kind: .toggle(.account(GGGhostSettings.spoilerBlockedMessages))
+        ))
+        GGMenuRegistry.register(GGMenuRow(
             id: "ghostMode.hideBlockedMessages",
             section: .messagesChats,
             order: 450,

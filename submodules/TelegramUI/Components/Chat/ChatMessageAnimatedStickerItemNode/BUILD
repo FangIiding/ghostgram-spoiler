@@ -32,6 +32,7 @@ swift_library(
         "//submodules/SlotMachineAnimationNode",
         "//submodules/MediaPlayer:UniversalMediaPlayer",
         "//submodules/ShimmerEffect",
+        "//submodules/InvisibleInkDustNode",
         "//submodules/WallpaperBackgroundNode",
         "//submodules/LocalMediaResources",
         "//submodules/AppBundle",

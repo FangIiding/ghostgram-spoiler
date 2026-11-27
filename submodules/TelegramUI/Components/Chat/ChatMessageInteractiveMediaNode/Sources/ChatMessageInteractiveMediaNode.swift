@@ -946,8 +946,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 }
             }
             
-            // GHOST: anti-spoiler reveals media spoilers (GGMessageDecorationHooks)
-            let hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !GGMessageDecorationHooks.decoration(for: message, context: context).revealsSpoilers
+            // GHOST: anti-spoiler reveals media spoilers; blocked-user spoiler forces them (GGMessageDecorationHooks)
+            let hasSpoiler = GGMessageDecorationHooks.hasMediaSpoiler(for: message, context: context)
             var isExtendedMediaPreview = false
             var isInlinePlayableVideo = false
             var isSticker = false
@@ -3093,7 +3093,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 icon = .lock
             }
             displaySpoiler = true
-        } else if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }), !(self.context.flatMap { GGMessageDecorationHooks.decoration(for: message, context: $0).revealsSpoilers } ?? false) { // GHOST: anti-spoiler
+        } else if self.context.flatMap({ GGMessageDecorationHooks.hasMediaSpoiler(for: message, context: $0) }) ?? message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) { // GHOST: anti-spoiler & blocked-user spoiler
             displaySpoiler = true
         } else if isSecretMedia {
             displaySpoiler = true
@@ -3162,6 +3162,10 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
             extendedMediaOverlayNode.update(size: self.imageNode.frame.size, text: viewText, imageSignal: self.currentBlurredImageSignal, imageFrame: self.imageNode.view.convert(self.imageNode.bounds, to: extendedMediaOverlayNode.view), corners: self.currentImageArguments?.corners)
         } else if let extendedMediaOverlayNode = self.extendedMediaOverlayNode {
             self.extendedMediaOverlayNode = nil
+            if !self.internallyVisible {
+                self.internallyVisible = true
+                self.updateVisibility()
+            }
             extendedMediaOverlayNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false, completion: { [weak extendedMediaOverlayNode] _ in
                 extendedMediaOverlayNode?.removeFromSupernode()
             })

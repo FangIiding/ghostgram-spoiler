@@ -86,6 +86,9 @@ public struct GGMessageDecoration: Equatable {
     public var textOverride: GGMessageTextOverride?
     /// Show spoilers uncovered.
     public var revealsSpoilers: Bool = false
+    /// Force the whole message text and media to render under Telegram's native spoiler mosaic.
+    /// Takes precedence over `revealsSpoilers`.
+    public var forcesSpoilers: Bool = false
     /// Hide "via @bot" in the bubble header.
     public var hidesViaBot: Bool = false
     /// Free-form markers for feature-owned UI that reads them (bookmark, badge ids…).
@@ -223,7 +226,19 @@ public enum GGMessageDecorationHooks {
             text = textOverride.text
             entities = textOverride.entities
         }
-        if decoration.revealsSpoilers, let current = entities {
+        if decoration.forcesSpoilers {
+            let utf16Length = (text as NSString).length
+            if utf16Length > 0 {
+                var updated = (entities ?? []).filter { entity in
+                    if case .Spoiler = entity.type {
+                        return false
+                    }
+                    return true
+                }
+                updated.append(MessageTextEntity(range: 0 ..< utf16Length, type: .Spoiler))
+                entities = updated
+            }
+        } else if decoration.revealsSpoilers, let current = entities {
             entities = current.filter { entity in
                 if case .Spoiler = entity.type {
                     return false
@@ -231,6 +246,46 @@ public enum GGMessageDecorationHooks {
                 return true
             }
         }
+    }
+
+    /// Applies spoiler policy (`forcesSpoilers` or `revealsSpoilers`) to an entity array for `text`.
+    public static func applySpoilers(to entities: inout [MessageTextEntity], text: String, message: Message, context: AccountContext) {
+        if GGMessageDecorationHooks.decorations.isEmpty {
+            return
+        }
+        let decoration = GGMessageDecorationHooks.decoration(for: message, context: context)
+        if decoration.forcesSpoilers {
+            let utf16Length = (text as NSString).length
+            if utf16Length > 0 {
+                entities.removeAll(where: { entity in
+                    if case .Spoiler = entity.type {
+                        return true
+                    }
+                    return false
+                })
+                entities.append(MessageTextEntity(range: 0 ..< utf16Length, type: .Spoiler))
+            }
+        } else if decoration.revealsSpoilers {
+            entities.removeAll(where: { entity in
+                if case .Spoiler = entity.type {
+                    return true
+                }
+                return false
+            })
+        }
+    }
+
+    /// Whether a message's media should display Telegram's native spoiler mosaic.
+    public static func hasMediaSpoiler(for message: Message, context: AccountContext) -> Bool {
+        let hasNativeSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute })
+        if GGMessageDecorationHooks.decorations.isEmpty {
+            return hasNativeSpoiler
+        }
+        let decoration = GGMessageDecorationHooks.decoration(for: message, context: context)
+        if decoration.forcesSpoilers {
+            return true
+        }
+        return hasNativeSpoiler && !decoration.revealsSpoilers
     }
 
     public static func hidesViaBot(_ message: Message, context: AccountContext) -> Bool {

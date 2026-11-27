@@ -19,6 +19,8 @@
   "ghostMode.activity.uploadingPhoto": "«Отправляет фото»",
   "ghostMode.activity.uploadingVideo": "«Отправляет видео»",
   "ghostMode.blocked.hiddenPreview": "Сообщение заблокированного скрыто",
+  "ghostMode.blocked.spoilerToggle": "Спойлер для сообщений заблокированных",
+  "ghostMode.blocked.spoilerToggleInfo": "В группах и каналах автоматически скрывать текст и медиа тех, кого вы заблокировали, под мозаикой спойлера (нажмите, чтобы открыть). Не действует, пока включено «Скрыть сообщения заблокированных».",
   "ghostMode.blocked.toggle": "Скрыть сообщения заблокированных",
   "ghostMode.blocked.toggleInfo": "В группах и каналах не показывать сообщения тех, кого вы заблокировали, — ни в чате, ни в списке чатов",
   "ghostMode.call.call": "Позвонить",

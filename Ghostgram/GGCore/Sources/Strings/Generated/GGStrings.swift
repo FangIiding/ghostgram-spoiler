@@ -6378,6 +6378,16 @@ public enum GGStrings {
                 return GGLocalization.shared.string("ghostMode.blocked.hiddenPreview")
             }
 
+            /// Spoiler Messages from Blocked Users
+            public static var spoilerToggle: Swift.String {
+                return GGLocalization.shared.string("ghostMode.blocked.spoilerToggle")
+            }
+
+            /// In groups and channels, automatically cover text and media from people you blocked with Telegram's spoiler mosaic (tap to reveal). Disabled when "Hide Messag...
+            public static var spoilerToggleInfo: Swift.String {
+                return GGLocalization.shared.string("ghostMode.blocked.spoilerToggleInfo")
+            }
+
             /// Hide Messages from Blocked Users
             public static var toggle: Swift.String {
                 return GGLocalization.shared.string("ghostMode.blocked.toggle")

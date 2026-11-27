@@ -10,10 +10,12 @@ import GGHooks
 import ChatListUI
 import GGFeaturesShared
 
-/// The blocked list of each account, for «Скрыть сообщения заблокированных». One loader per account,
-/// only while the switch is on; it walks every page (the old code stopped at the first 200) and is
-/// refreshed from the foreground scheduler — chat screens never create their own lists any more.
-/// Lookups read an immutable set: the history builder asks for every message.
+/// The blocked list of each account, for «Скрыть сообщения заблокированных» and automatic spoiler
+/// masking of blocked users' messages in groups/channels. One loader per account, only while either
+/// switch is on; it walks every page (the old code stopped at the first 200), updates immediately on
+/// local or server block/unblock events, and is refreshed from the foreground scheduler — chat
+/// screens never create their own lists any more.
+/// Lookups read an immutable set: the history builder and decoration pipeline ask for every message.
 final class GGGhostBlockedPeers {
     static let shared = GGGhostBlockedPeers()
 
@@ -24,8 +26,47 @@ final class GGGhostBlockedPeers {
     private init() {
     }
 
+    static func needsBlockedList(for account: GGAccountID) -> Bool {
+        return GGGhostSettings.hideBlockedMessages.value(for: account) || GGGhostSettings.spoilerBlockedMessages.value(for: account)
+    }
+
+    static func isBlockedAuthor(authorId: PeerId?, chatPeerId: PeerId, accountPeerId: PeerId, blockedPeerIds: Set<PeerId>) -> Bool {
+        let namespace = chatPeerId.namespace
+        guard namespace == Namespaces.Peer.CloudGroup || namespace == Namespaces.Peer.CloudChannel else {
+            return false
+        }
+        guard let authorId = authorId, authorId != accountPeerId, authorId != chatPeerId else {
+            return false
+        }
+        return blockedPeerIds.contains(authorId)
+    }
+
     func contains(_ peerId: PeerId, account: GGAccountID) -> Bool {
         return self.sets.with { $0[account]?.contains(peerId) ?? false }
+    }
+
+    /// Immediate incremental update when a peer is blocked or unblocked locally or from another device.
+    func setBlocked(_ peerId: PeerId, isBlocked: Bool, account: GGAccountID) {
+        guard GGGhostBlockedPeers.needsBlockedList(for: account) else {
+            return
+        }
+        var changed = false
+        let _ = self.sets.modify { current in
+            var current = current
+            var peerIds = current[account] ?? Set<PeerId>()
+            if isBlocked {
+                changed = peerIds.insert(peerId).inserted
+            } else {
+                changed = peerIds.remove(peerId) != nil
+            }
+            current[account] = peerIds
+            return current
+        }
+        if changed {
+            Queue.mainQueue().async {
+                GGMessageDecorationHooks.redrawAll()
+            }
+        }
     }
 
     /// Main thread.
@@ -47,8 +88,12 @@ final class GGGhostBlockedPeers {
                 return
             }
             let peerIds = Set(state.peers.map { $0.peerId })
+            var changed = false
             let _ = self.sets.modify { current in
                 var current = current
+                if current[account] != peerIds {
+                    changed = true
+                }
                 current[account] = peerIds
                 return current
             }
@@ -56,6 +101,9 @@ final class GGGhostBlockedPeers {
             Queue.mainQueue().async {
                 if let (_, disposable) = self.loaders.removeValue(forKey: account) {
                     disposable.dispose()
+                }
+                if changed {
+                    GGMessageDecorationHooks.redrawAll()
                 }
             }
         })
@@ -66,29 +114,62 @@ final class GGGhostBlockedPeers {
         if let (_, disposable) = self.loaders.removeValue(forKey: account) {
             disposable.dispose()
         }
+        var hadEntries = false
         let _ = self.sets.modify { current in
             var current = current
-            current.removeValue(forKey: account)
+            if let existing = current.removeValue(forKey: account), !existing.isEmpty {
+                hadEntries = true
+            }
             return current
+        }
+        if hadEntries {
+            Queue.mainQueue().async {
+                GGMessageDecorationHooks.redrawAll()
+            }
         }
     }
 
-    /// Whether a message of a group or channel comes from a blocked author.
+    private func isBlockedGroupMessage(_ message: Message, account: GGAccountID, accountPeerId: PeerId) -> Bool {
+        let blockedPeerIds = self.sets.with { $0[account] }
+        guard let blockedPeerIds = blockedPeerIds, !blockedPeerIds.isEmpty else {
+            return false
+        }
+        return GGGhostBlockedPeers.isBlockedAuthor(
+            authorId: message.author?.id,
+            chatPeerId: message.id.peerId,
+            accountPeerId: accountPeerId,
+            blockedPeerIds: blockedPeerIds
+        )
+    }
+
+    /// Whether a message of a group or channel is hidden completely because its author is blocked.
     func isHidden(_ message: Message, account: GGAccountID, accountPeerId: PeerId) -> Bool {
         if !GGGhostSettings.hideBlockedMessages.value(for: account) {
             return false
         }
-        let namespace = message.id.peerId.namespace
-        guard namespace == Namespaces.Peer.CloudGroup || namespace == Namespaces.Peer.CloudChannel else {
+        return self.isBlockedGroupMessage(message, account: account, accountPeerId: accountPeerId)
+    }
+
+    /// Whether a message of a group or channel should be automatically covered with Telegram's native
+    /// spoiler mosaic because its author is blocked.
+    func isSpoilered(_ message: Message, account: GGAccountID, accountPeerId: PeerId) -> Bool {
+        if !GGGhostSettings.spoilerBlockedMessages.value(for: account) || GGGhostSettings.hideBlockedMessages.value(for: account) {
             return false
         }
-        guard let author = message.author, author.id != accountPeerId, author.id != message.id.peerId else {
-            return false
-        }
-        return self.contains(author.id, account: account)
+        return self.isBlockedGroupMessage(message, account: account, accountPeerId: accountPeerId)
     }
 
     static func register() {
+        GGAccountHooks.peerBlockedDidChange.register({ accountId, peerId, isBlocked in
+            GGGhostBlockedPeers.shared.setBlocked(peerId, isBlocked: isBlocked, account: accountId.gg)
+        })
+        GGMessageDecorationHooks.decorations.register({ decoration, decorationContext in
+            let context = decorationContext.context
+            if GGGhostBlockedPeers.shared.isSpoilered(decorationContext.message, account: context.account.id.gg, accountPeerId: context.account.peerId) {
+                decoration.forcesSpoilers = true
+                decoration.revealsSpoilers = false
+            }
+        }, order: 400)
         GGChatScreenHooks.hidesMessage.register({ message, context, _ in
             return GGGhostBlockedPeers.shared.isHidden(message, account: context.account.id.gg, accountPeerId: context.account.peerId)
         })

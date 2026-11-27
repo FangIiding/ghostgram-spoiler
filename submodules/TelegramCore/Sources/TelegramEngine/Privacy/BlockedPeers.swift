@@ -30,6 +30,8 @@ func _internal_requestUpdatePeerIsBlocked(account: Account, peerId: PeerId, isBl
                                 }
                                 return previous.withUpdatedIsBlocked(isBlocked)
                             })
+                            // GHOST: keep blocked-user spoiler/hide caches in sync immediately
+                            ggPeerBlockedDidChange(accountId: account.id, peerId: peerId, isBlocked: isBlocked)
                         }
                     }
                 }

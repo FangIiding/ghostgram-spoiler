@@ -19,6 +19,8 @@
   "ghostMode.activity.uploadingPhoto": "«يرسل صورة»",
   "ghostMode.activity.uploadingVideo": "«يرسل فيديو»",
   "ghostMode.blocked.hiddenPreview": "تم إخفاء رسالة من مستخدم محظور",
+  "ghostMode.blocked.spoilerToggle": "تمويه رسائل المستخدمين المحظورين (سبويلر)",
+  "ghostMode.blocked.spoilerToggleInfo": "في المجموعات والقنوات، يتم تلقائيًا تغطية النصوص والوسائط من الأشخاص المحظورين بتأثير السبويلر الرسمي (انقر للكشف). يتوقف عند تفعيل «إخفاء رسائل المستخدمين المحظورين».",
   "ghostMode.blocked.toggle": "إخفاء رسائل المستخدمين المحظورين",
   "ghostMode.blocked.toggleInfo": "في المجموعات والقنوات، لا تُعرض رسائل من حظرتهم، لا في المحادثة ولا في قائمة المحادثات",
   "ghostMode.call.call": "اتصال",

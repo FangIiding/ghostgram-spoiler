@@ -805,7 +805,8 @@ final class ChatPinnedMessageTitlePanelNode: ChatTitleAccessoryPanelNode {
             mediaUpdated = true
         }
         
-        let hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute })
+        // GHOST: anti-spoiler / forced blocked-user spoiler (GGMessageDecorationHooks)
+        let hasSpoiler = GGMessageDecorationHooks.hasMediaSpoiler(for: message, context: context)
         
         var updateImageSignal: Signal<(TransformImageArguments) -> DrawingContext?, NoError>?
         var updatedFetchMediaSignal: Signal<EngineFetchResourceSourceType, EngineFetchResourceError>?

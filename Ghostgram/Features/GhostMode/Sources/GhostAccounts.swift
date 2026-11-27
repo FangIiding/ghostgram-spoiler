@@ -96,7 +96,11 @@ final class GGGhostAccounts {
             }
         }))
 
-        services.settingsDisposable.add((GGGhostSettings.hideBlockedMessages.signal(for: account)
+        services.settingsDisposable.add((combineLatest(
+            GGGhostSettings.hideBlockedMessages.signal(for: account),
+            GGGhostSettings.spoilerBlockedMessages.signal(for: account)
+        )
+        |> map { $0 || $1 }
         |> distinctUntilChanged
         |> deliverOnMainQueue).start(next: { [weak services] enabled in
             if enabled, let context = services?.context {

@@ -19,6 +19,8 @@
   "ghostMode.activity.uploadingPhoto": "\"Sending a photo\"",
   "ghostMode.activity.uploadingVideo": "\"Sending a video\"",
   "ghostMode.blocked.hiddenPreview": "Message from a blocked user hidden",
+  "ghostMode.blocked.spoilerToggle": "Spoiler Messages from Blocked Users",
+  "ghostMode.blocked.spoilerToggleInfo": "In groups and channels, automatically cover text and media from people you blocked with Telegram's spoiler mosaic (tap to reveal). Disabled when \"Hide Messages from Blocked Users\" is on.",
   "ghostMode.blocked.toggle": "Hide Messages from Blocked Users",
   "ghostMode.blocked.toggleInfo": "In groups and channels, don't show messages from people you blocked, neither in the chat nor in the chat list",
   "ghostMode.call.call": "Call",

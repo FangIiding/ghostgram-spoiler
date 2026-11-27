@@ -220,7 +220,18 @@ func ggChatListRevealsSpoilers(_ message: EngineMessage, context: AccountContext
     if !GGMessageDecorationHooks.isActive {
         return false
     }
-    return GGMessageDecorationHooks.decoration(for: message._asMessage(), context: context).revealsSpoilers
+    let decoration = GGMessageDecorationHooks.decoration(for: message._asMessage(), context: context)
+    return !decoration.forcesSpoilers && decoration.revealsSpoilers
+}
+
+/// Whether a chat list preview thumbnail should be blurred as a spoiler.
+func ggChatListHasMediaSpoiler(_ message: EngineMessage, context: AccountContext) -> Bool {
+    return GGMessageDecorationHooks.hasMediaSpoiler(for: message._asMessage(), context: context)
+}
+
+/// Applies forced or revealed spoiler entities to a chat list preview string.
+func ggChatListApplySpoilers(_ message: EngineMessage, text: String, entities: inout [MessageTextEntity], context: AccountContext) {
+    GGMessageDecorationHooks.applySpoilers(to: &entities, text: text, message: message._asMessage(), context: context)
 }
 
 /// For ChatListNode (owner W3-3): the merged set of decorated chats, nil when nobody decorates rows

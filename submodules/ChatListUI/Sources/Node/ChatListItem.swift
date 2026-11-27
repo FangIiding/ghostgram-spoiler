@@ -1006,7 +1006,7 @@ private final class ChatListMediaPreviewNode: ASDisplayNode {
             self.playIcon.frame = CGRect(origin: CGPoint(x: floor((size.width - image.size.width) / 2.0), y: floor((size.height - image.size.height) / 2.0)), size: image.size)
         }
         
-        let hasSpoiler = self.message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !ggChatListRevealsSpoilers(self.message, context: self.context) // GHOST: anti-spoiler (GGMessageDecoration.revealsSpoilers)
+        let hasSpoiler = ggChatListHasMediaSpoiler(self.message, context: self.context) // GHOST: anti-spoiler & blocked-user spoiler (GGMessageDecorationHooks)
         
         var isRound = false
         var dimensions = CGSize(width: 100.0, height: 100.0)
@@ -2844,7 +2844,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         }
                                        
                         var entities = chatListPreviewTextEntities(entities)
-                        if ggChatListRevealsSpoilers(message, context: item.context) { entities.removeAll(where: { if case .Spoiler = $0.type { return true } else { return false } }) } // GHOST: anti-spoiler (GGMessageDecoration.revealsSpoilers)
+                        ggChatListApplySpoilers(message, text: messageText, entities: &entities, context: item.context) // GHOST: anti-spoiler & blocked-user spoiler (GGMessageDecorationHooks)
                         if let _ = message.media.first(where: { $0 is TelegramMediaPoll }) {
                             entities = []
                         }

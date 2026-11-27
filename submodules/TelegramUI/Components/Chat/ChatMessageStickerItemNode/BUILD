@@ -24,6 +24,7 @@ swift_library(
         "//submodules/ContextUI",
         "//submodules/Markdown",
         "//submodules/ShimmerEffect",
+        "//submodules/InvisibleInkDustNode",
         "//submodules/WallpaperBackgroundNode",
         "//submodules/TelegramUI/Components/ChatControllerInteraction",
         "//submodules/TelegramUI/Components/Chat/ChatMessageForwardInfoNode",

@@ -11,6 +11,7 @@ import StickerResources
 import ContextUI
 import Markdown
 import ShimmerEffect
+import InvisibleInkDustNode
 import WallpaperBackgroundNode
 import ChatControllerInteraction
 import ChatMessageForwardInfoNode
@@ -33,6 +34,67 @@ import GGHooks // GHOST: message decorations
 private let nameFont = Font.medium(14.0)
 private let inlineBotPrefixFont = Font.regular(14.0)
 private let inlineBotNameFont = nameFont
+
+private final class StickerSpoilerOverlayNode: ASDisplayNode {
+    private let backdropNode: ASDisplayNode
+    private let dustNode: MediaDustNode
+    var isRevealed: Bool = false
+    var tapped: (() -> Void)?
+
+    init(enableAnimations: Bool) {
+        self.backdropNode = ASDisplayNode()
+        self.backdropNode.backgroundColor = UIColor(rgb: 0x000000, alpha: 0.24)
+        self.backdropNode.clipsToBounds = true
+        self.backdropNode.cornerRadius = 18.0
+
+        self.dustNode = MediaDustNode(enableAnimations: enableAnimations)
+        self.dustNode.revealOnTap = true
+        self.dustNode.clipsToBounds = true
+        self.dustNode.cornerRadius = 18.0
+
+        super.init()
+
+        self.isUserInteractionEnabled = false
+        self.clipsToBounds = true
+        self.cornerRadius = 18.0
+        self.addSubnode(self.backdropNode)
+        self.addSubnode(self.dustNode)
+
+        self.dustNode.tapped = { [weak self] in
+            guard let self = self, !self.isRevealed else {
+                return
+            }
+            self.isRevealed = true
+            self.backdropNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.28, removeOnCompletion: false)
+            self.backdropNode.alpha = 0.0
+            self.tapped?()
+        }
+    }
+
+    override func didLoad() {
+        super.didLoad()
+        if #available(iOS 13.0, *) {
+            self.layer.cornerCurve = .continuous
+            self.backdropNode.layer.cornerCurve = .continuous
+            self.dustNode.layer.cornerCurve = .continuous
+        }
+    }
+
+    func update(size: CGSize, isDark: Bool) {
+        let bounds = CGRect(origin: .zero, size: size)
+        self.backdropNode.frame = bounds
+        self.backdropNode.backgroundColor = isDark ? UIColor(rgb: 0xffffff, alpha: 0.16) : UIColor(rgb: 0x000000, alpha: 0.22)
+        self.dustNode.frame = bounds
+        self.dustNode.update(size: size, color: .white, transition: .immediate)
+    }
+
+    func triggerReveal(at point: CGPoint) {
+        guard !self.isRevealed else {
+            return
+        }
+        self.dustNode.tap(at: point)
+    }
+}
 
 public class ChatMessageStickerItemNode: ChatMessageItemView {
     public let contextSourceNode: ContextExtractedContentContainingNode
@@ -81,6 +143,10 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
     
     private var wasPending: Bool = false
     private var didChangeFromPendingToSent: Bool = false
+
+    private var spoilerOverlayNode: StickerSpoilerOverlayNode?
+    private var spoilerMessageId: EngineMessage.Id?
+    private var revealedSpoiler: Bool = false
     
     override public var visibility: ListViewItemNodeVisibility {
         didSet {
@@ -1071,6 +1137,16 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
                     strongSelf.contextSourceNode.contentNode.frame = CGRect(origin: CGPoint(), size: layoutSize)
                     strongSelf.contextSourceNode.contentRect = strongSelf.imageNode.frame
                     strongSelf.containerNode.targetNodeForActivationProgressContentRect = strongSelf.contextSourceNode.contentRect
+
+                    // GHOST: cover blocked users' stickers with official spoiler mosaic (tap to reveal)
+                    let shouldSpoiler = GGMessageDecorationHooks.decoration(for: item.message, context: item.context).forcesSpoilers
+                    strongSelf.updateStickerSpoiler(
+                        messageId: item.message.id,
+                        shouldSpoiler: shouldSpoiler,
+                        frame: updatedImageFrame,
+                        isDark: item.presentationData.theme.theme.overallDarkAppearance,
+                        enableAnimations: item.context.sharedContext.energyUsageSettings.fullTranslucency && !item.presentationData.isPreview
+                    )
                     
                     animation.animator.updateFrame(layer: strongSelf.dateAndStatusNode.layer, frame: dateAndStatusFrame, completion: nil)
                     dateAndStatusApply(animation)
@@ -1566,6 +1642,13 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
                     }
                 }
             
+                if let spoilerOverlayNode = self.spoilerOverlayNode, !spoilerOverlayNode.isRevealed, spoilerOverlayNode.frame.contains(location) {
+                    let localPoint = self.view.convert(location, to: spoilerOverlayNode.view)
+                    return .action(InternalBubbleTapAction.Action { [weak spoilerOverlayNode] in
+                        spoilerOverlayNode?.triggerReveal(at: localPoint)
+                    })
+                }
+
                 if let item = self.item, self.imageNode.frame.contains(location) {
                     return .optionalAction({
                         let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default))
@@ -1583,6 +1666,47 @@ public class ChatMessageStickerItemNode: ChatMessageItemView {
         return nil
     }
     
+    private func updateStickerSpoiler(messageId: EngineMessage.Id, shouldSpoiler: Bool, frame: CGRect, isDark: Bool, enableAnimations: Bool) {
+        if self.spoilerMessageId != messageId {
+            self.spoilerMessageId = messageId
+            self.revealedSpoiler = false
+            if let existing = self.spoilerOverlayNode {
+                existing.removeFromSupernode()
+                self.spoilerOverlayNode = nil
+            }
+        }
+        if shouldSpoiler && !self.revealedSpoiler {
+            let overlayNode: StickerSpoilerOverlayNode
+            if let current = self.spoilerOverlayNode {
+                overlayNode = current
+            } else {
+                overlayNode = StickerSpoilerOverlayNode(enableAnimations: enableAnimations)
+                overlayNode.tapped = { [weak self] in
+                    guard let self = self else {
+                        return
+                    }
+                    self.revealedSpoiler = true
+                    self.imageNode.isHidden = false
+                    self.placeholderNode.isHidden = false
+                    self.imageNode.layer.animateAlpha(from: 0.0, to: self.imageNode.alpha, duration: 0.25)
+                }
+                self.spoilerOverlayNode = overlayNode
+                self.contextSourceNode.contentNode.insertSubnode(overlayNode, aboveSubnode: self.imageNode)
+            }
+            overlayNode.frame = frame
+            overlayNode.update(size: frame.size, isDark: isDark)
+            self.imageNode.isHidden = true
+            self.placeholderNode.isHidden = true
+        } else {
+            if !shouldSpoiler, let existing = self.spoilerOverlayNode {
+                existing.removeFromSupernode()
+                self.spoilerOverlayNode = nil
+            }
+            self.imageNode.isHidden = false
+            self.placeholderNode.isHidden = false
+        }
+    }
+
     @objc private func shareButtonPressed() {
         if let item = self.item {
             if case .pinnedMessages = item.associatedData.subject {

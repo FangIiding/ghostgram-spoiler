@@ -37,7 +37,7 @@ public enum GGGhostModeModule {
             var signals: [Signal<Never, NoError>] = []
             for context in contexts {
                 let account = context.account.id.gg
-                if GGGhostSettings.hideBlockedMessages.value(for: account) {
+                if GGGhostBlockedPeers.needsBlockedList(for: account) {
                     // The current list stays in use until the new one is complete.
                     GGGhostBlockedPeers.shared.reload(context: context)
                 }
