@@ -1,0 +1,17 @@
+{
+  "bookmarks.all.empty": "暂无书签。长按消息 › 选择“添加书签”。",
+  "bookmarks.all.footer": "轻点打开对应消息，左滑移除书签。",
+  "bookmarks.all.remove": "移除",
+  "bookmarks.all.title": "所有书签",
+  "bookmarks.menu.allInfo": "此账号全部聊天中的书签",
+  "bookmarks.menu.enabled": "书签",
+  "bookmarks.menu.enabledInfo": "在消息菜单中显示“添加书签”、🔖 标记，以及聊天搜索栏下方的书签栏",
+  "bookmarks.menu.keywords": "书签 标记 收藏",
+  "bookmarks.messageMenu.add": "添加书签",
+  "bookmarks.messageMenu.defaultTitle": "书签",
+  "bookmarks.messageMenu.remove": "移除书签",
+  "bookmarks.messageMenu.titlePlaceholder": "书签名称",
+  "bookmarks.messageMenu.titlePrompt": "书签",
+  "bookmarks.messageMenu.titlePromptText": "该名称将显示在此聊天的搜索栏下方及“所有书签”中。",
+  "bookmarks.peerMenu.title": "书签"
+}

@@ -1,0 +1,7 @@
+{
+  "gestures.menu.disableVideoPipSwipe": "禁用滑动进入画中画",
+  "gestures.menu.disableVideoPipSwipeInfo": "在相册中滑动视频时直接关闭，而不是启动画中画（PiP）",
+  "gestures.menu.doubleTapToEdit": "双击编辑消息",
+  "gestures.menu.doubleTapToEditInfo": "双击自己发送的消息进入编辑，而不是添加回应",
+  "gestures.menu.header": "手势"
+}

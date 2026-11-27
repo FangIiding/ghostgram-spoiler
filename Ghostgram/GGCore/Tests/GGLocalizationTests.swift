@@ -151,7 +151,7 @@ final class GGLocalizationTests: XCTestCase {
             }
         }
         let localization = GGLocalization(dataSource: GGGeneratedStringsDataSource())
-        XCTAssertEqual(localization.availableLanguages.map { $0.code }, ["en", "ru", "uk", "ar"])
+        XCTAssertEqual(localization.availableLanguages.map { $0.code }, ["en", "ru", "uk", "ar", "zh"])
         localization.setTelegramLanguageCode("ru")
         XCTAssertEqual(localization.string("core.requiresRestart"), "Нужен перезапуск")
         XCTAssertEqual(localization.format("core.import.unsupportedVersion", [("version", "2")]).contains("(формат 2)"), true)

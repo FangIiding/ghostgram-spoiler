@@ -121,9 +121,9 @@ func ggRegisterBuiltInRows() {
     ))
 }
 
-/// Ghostgram's languages (owner's decision: en, ru, uk, ar). Names are resolved at display time,
+/// Ghostgram's languages. Names are resolved at display time,
 /// so registering the row at launch does not parse every string table.
-private let ggMenuLanguageCodes = ["en", "ru", "uk", "ar"]
+private let ggMenuLanguageCodes = ["en", "ru", "uk", "ar", "zh"]
 
 private func ggLanguageOptions() -> [GGMenuChoiceOption] {
     var options: [GGMenuChoiceOption] = [GGMenuChoiceOption(value: "", title: { GGStrings.Core.Language.followTelegram })]

@@ -144,6 +144,9 @@ public final class GGLocalization {
 
     static func normalizedLanguageCode(_ code: String) -> String {
         let lowercased = code.lowercased()
+        if lowercased.contains("zh") || lowercased == "cn" || lowercased.contains("hans") || lowercased.contains("hant") || lowercased.contains("chinese") {
+            return "zh"
+        }
         if let separator = lowercased.firstIndex(where: { $0 == "-" || $0 == "_" }) {
             return String(lowercased[lowercased.startIndex ..< separator])
         }
@@ -266,6 +269,8 @@ enum GGPluralRules {
             if mod100 >= 11 {
                 return .many
             }
+            return .other
+        case "zh":
             return .other
         default:
             return n == 1 ? .one : .other

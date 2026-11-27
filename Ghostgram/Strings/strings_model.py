@@ -11,7 +11,7 @@ import os
 import re
 import unicodedata
 
-LANGUAGES = ["en", "ru", "uk", "ar"]
+LANGUAGES = ["en", "ru", "uk", "ar", "zh"]
 BASE_LANGUAGE = "en"
 # Missing keys in these languages are errors; in the others a warning until the translation wave.
 COMPLETE_LANGUAGES = ["en", "ru"]
@@ -21,6 +21,7 @@ PLURAL_CATEGORIES = {
     "ru": ["one", "few", "many", "other"],
     "uk": ["one", "few", "many", "other"],
     "ar": ["zero", "one", "two", "few", "many", "other"],
+    "zh": ["other"],
 }
 ALL_PLURAL_CATEGORIES = ["zero", "one", "two", "few", "many", "other"]
 

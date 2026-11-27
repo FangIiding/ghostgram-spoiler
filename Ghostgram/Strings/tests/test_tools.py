@@ -108,7 +108,7 @@ class ToolsTests(unittest.TestCase):
         self.assertIn("public static var `default`: Swift.String {", text)
         with open(os.path.join(self.fixture.generated, "GGStringsData.swift"), encoding="utf-8") as handle:
             data = handle.read()
-        self.assertIn("static let languages: [String] = [\"en\", \"ru\", \"uk\", \"ar\"]", data)
+        self.assertIn("static let languages: [String] = [\"en\", \"ru\", \"uk\", \"ar\", \"zh\"]", data)
         self.assertIn("private static let uk: [String] = []", data)
 
     def test_generation_is_stable(self):

@@ -1,0 +1,14 @@
+{
+  "regDate.age.approximate": "≈ {age}",
+  "regDate.age.lessThanMonth": "不足 1 个月",
+  "regDate.age.months#other": "{count} 个月",
+  "regDate.age.years#other": "{count} 年",
+  "regDate.age.yearsMonths": "{years} {months}",
+  "regDate.menu.keywords": "注册 注册时间 注册日期 账号 账龄 日期 id",
+  "regDate.menu.subtitle": "优先显示 Telegram 官方提供的注册月份，否则根据 ID 与本设备数据进行估算，不向第三方服务器发送请求",
+  "regDate.menu.title": "注册日期",
+  "regDate.profile.approximate": "≈ {date}",
+  "regDate.profile.copied": "已复制",
+  "regDate.profile.label": "注册日期",
+  "regDate.profile.range": "{from} — {to}"
+}

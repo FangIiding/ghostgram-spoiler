@@ -1,0 +1,10 @@
+{
+  "gallery.airPlay": "AirPlay",
+  "gallery.copyPhoto": "复制照片",
+  "gallery.menu.airPlay": "“AirPlay”选项",
+  "gallery.menu.airPlayInfo": "在系统播放器中打开已下载的视频并使用 AirPlay 按钮",
+  "gallery.menu.copyPhoto": "“复制照片”选项",
+  "gallery.photoCopied": "照片已复制",
+  "gallery.photoNotLoaded": "照片尚未加载完成",
+  "gallery.videoNotLoaded": "视频尚未完全下载"
+}

@@ -1,0 +1,14 @@
+{
+  "messageMenu.forwarded": "已转发",
+  "messageMenu.menu.custom": "自定义消息菜单",
+  "messageMenu.menu.customInfo": "关闭的 Telegram 选项将从消息菜单中隐藏",
+  "messageMenu.menu.forwardWithoutAuthor": "无引用转发",
+  "messageMenu.menu.pin": "置顶",
+  "messageMenu.menu.replies": "回复与讨论串",
+  "messageMenu.menu.reply": "回复",
+  "messageMenu.menu.report": "举报",
+  "messageMenu.menu.restrict": "限制",
+  "messageMenu.menu.saveMedia": "保存到相册",
+  "messageMenu.menu.saveToCloud": "保存到收藏夹",
+  "messageMenu.savedToCloud": "已保存到收藏夹"
+}

@@ -1,0 +1,17 @@
+{
+  "subtitles.estimatedTiming": "Telegram 的语音转文字不包含时间轴，字幕时间位置为近似估算",
+  "subtitles.failed": "未识别到语音",
+  "subtitles.hide": "隐藏字幕",
+  "subtitles.menu.enabled": "视频字幕",
+  "subtitles.menu.enabledInfo": "识别视频语音并以字幕形式叠加显示",
+  "subtitles.menu.footer": "在视频的“…”菜单中添加“显示字幕”选项。若本机已下载语言模型则在本地识别语音，否则由 Apple 服务器识别；若拥有 Telegram Premium，圆形视频将使用 Telegram 转录。不会向任何聊天发送数据。字幕翻译使用上方选择的翻译服务。",
+  "subtitles.menu.header": "视频字幕",
+  "subtitles.menu.keyword": "字幕",
+  "subtitles.menu.language": "字幕语言",
+  "subtitles.menu.languageAuto": "跟随应用语言",
+  "subtitles.menu.translate": "翻译字幕",
+  "subtitles.noAudio": "无法从视频中提取音频",
+  "subtitles.noPermission": "请在 iOS 设置中允许语音识别权限",
+  "subtitles.recognizing": "正在识别语音…",
+  "subtitles.show": "显示字幕"
+}

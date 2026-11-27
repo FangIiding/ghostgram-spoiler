@@ -1,0 +1,8 @@
+{
+  "core.import.invalidFormat": "这不是有效的 Ghostgram 设置文件，或文件已损坏。",
+  "core.import.unsupportedVersion": "此文件由较新版本的 Ghostgram 创建（格式 {version}）。请更新应用后再导入。",
+  "core.language.followTelegram": "跟随 Telegram 语言",
+  "core.languageNativeName": "简体中文",
+  "core.requiresRestart": "需要重启",
+  "core.requiresRestartFooter": "更改将在重启 Ghostgram 后生效。"
+}

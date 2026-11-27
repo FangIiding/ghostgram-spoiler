@@ -1,0 +1,18 @@
+{
+  "notifications.exceptions.add": "添加聊天",
+  "notifications.exceptions.empty": "暂无例外",
+  "notifications.exceptions.general": "通用设置",
+  "notifications.exceptions.mentionsValue": "提及：{mode}",
+  "notifications.exceptions.pinnedValue": "置顶：{mode}",
+  "notifications.exceptions.remove": "移除例外",
+  "notifications.exceptions.title": "例外",
+  "notifications.menu.exceptions": "例外",
+  "notifications.menu.exceptionsCount#other": "{count} 个聊天",
+  "notifications.menu.footer": "单个聊天的独立设置优先于通用设置。",
+  "notifications.menu.header": "通知",
+  "notifications.menu.mentions": "提及与回复",
+  "notifications.menu.modeDisabled": "不通知",
+  "notifications.menu.modeSilent": "静音通知",
+  "notifications.menu.modeStandard": "正常通知",
+  "notifications.menu.pinned": "置顶消息"
+}
